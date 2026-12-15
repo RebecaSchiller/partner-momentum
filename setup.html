@@ -275,24 +275,17 @@ function runArchiveSweep() {
   return movedCount;
 }
 
-// OpenAI model used for AI suggestions. Verify this is still current at
-// platform.openai.com/docs/models before relying on it long-term; model
-// names are updated by OpenAI independent of this script.
-var OPENAI_MODEL = &quot;gpt-4o&quot;;
-
 /**
  * Three AI features, selected by p.type:
  *   &quot;stage_guidance&quot; — suggest the next move given stage, notes, last contact
  *   &quot;draft_outreach&quot; — draft a partnership pitch or funding ask from notes
  *   &quot;fit_score&quot;      — score how well a prospect matches the org&#x27;s mission/ask
  *
- * Provider is selected by p.apiProvider: &quot;anthropic&quot; (default) or &quot;openai&quot;.
- * p.apiKey should hold the key for whichever provider is selected.
+ * p.apiKey is your Anthropic API key.
  */
 function handleAiSuggest(p) {
   var apiKey = p.apiKey;
   var type = p.type;
-  var provider = p.apiProvider || &quot;anthropic&quot;;
 
   if (!apiKey || !type) {
     return { error: &quot;Missing apiKey or type&quot; };
@@ -303,13 +296,7 @@ function handleAiSuggest(p) {
     return { error: &quot;Unknown AI suggestion type&quot; };
   }
 
-  if (provider === &quot;openai&quot;) {
-    return callOpenAi(apiKey, prompt, type);
-  } else if (provider === &quot;anthropic&quot;) {
-    return callAnthropic(apiKey, prompt, type);
-  } else {
-    return { error: &quot;Unknown apiProvider: &quot; + provider };
-  }
+  return callAnthropic(apiKey, prompt, type);
 }
 
 function callAnthropic(apiKey, prompt, type) {
@@ -335,36 +322,6 @@ function callAnthropic(apiKey, prompt, type) {
     var result = JSON.parse(resp.getContentText());
     if (result.content &amp;&amp; result.content[0]) {
       return { suggestion: result.content[0].text, type: type, provider: &quot;anthropic&quot; };
-    } else {
-      return { error: result.error ? result.error.message : &quot;No response from AI&quot; };
-    }
-  } catch (err) {
-    return { error: err.message };
-  }
-}
-
-function callOpenAi(apiKey, prompt, type) {
-  var payload = JSON.stringify({
-    model: OPENAI_MODEL,
-    max_tokens: 8000,
-    messages: [{ role: &quot;user&quot;, content: prompt }]
-  });
-
-  var options = {
-    method: &quot;post&quot;,
-    contentType: &quot;application/json&quot;,
-    headers: {
-      &quot;Authorization&quot;: &quot;Bearer &quot; + apiKey
-    },
-    payload: payload,
-    muteHttpExceptions: true
-  };
-
-  try {
-    var resp = UrlFetchApp.fetch(&quot;https://api.openai.com/v1/chat/completions&quot;, options);
-    var result = JSON.parse(resp.getContentText());
-    if (result.choices &amp;&amp; result.choices[0] &amp;&amp; result.choices[0].message) {
-      return { suggestion: result.choices[0].message.content, type: type, provider: &quot;openai&quot; };
     } else {
       return { error: result.error ? result.error.message : &quot;No response from AI&quot; };
     }
@@ -445,7 +402,7 @@ function buildAiPrompt(type, p) {
         <ul class="instruction-list">
           <li><div class="i-num">1</div><div>Go to <strong>partnermomentum.app</strong> and click Launch the app.</div></li>
           <li><div class="i-num">2</div><div>Paste your Web App URL into the "Google Apps Script Web App URL" field.</div></li>
-          <li><div class="i-num">3</div><div>Choose Anthropic or OpenAI as your AI provider, and paste your API key. You can skip this and add it later in Settings.</div></li>
+          <li><div class="i-num">3</div><div>Paste your Anthropic API key. You can skip this and add it later in Settings.</div></li>
           <li><div class="i-num">4</div><div>Click <strong>Connect my sheet</strong>. If everything worked, you'll see your empty pipeline board. You're ready to add your first prospect.</div></li>
         </ul>
         <div class="callout"><strong>"Could not connect" error?</strong> Make sure you copied the full Web App URL including <code>/exec</code> at the end, and that deployment settings were Execute as Me, Who has access Anyone. Try redeploying: Deploy &gt; Manage deployments &gt; pencil icon &gt; New version &gt; Deploy.</div>

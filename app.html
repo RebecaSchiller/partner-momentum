@@ -52,9 +52,6 @@
   .btn-primary{background:var(--ocean);color:var(--white);border:none;padding:12px 22px;border-radius:8px;font-size:14px;font-weight:600;width:100%;transition:background .15s;}
   .btn-primary:hover{background:var(--horizon);}
   .btn-primary:disabled{opacity:0.55;cursor:not-allowed;}
-  .provider-toggle{display:flex;gap:8px;}
-  .provider-toggle button{flex:1;padding:10px;border:1px solid #D3DCE8;background:var(--white);border-radius:8px;font-size:13px;font-weight:600;color:#5A6B85;}
-  .provider-toggle button.active{border-color:var(--ocean);background:var(--mist);color:var(--ocean);}
   .connect-error{background:#FCEBEA;color:var(--hot);border:1px solid #F2C6C2;padding:10px 12px;border-radius:8px;font-size:13px;margin-bottom:16px;display:none;}
 
   /* ---------- Board ---------- */
@@ -175,22 +172,10 @@
       <input id="scriptUrlInput" type="text" placeholder="https://script.google.com/macros/s/.../exec">
       <div class="hint">Found in Apps Script under Deploy &gt; Manage deployments.</div>
     </div>
-    <div class="field">
-      <label>AI Provider</label>
-      <div class="provider-toggle">
-        <button type="button" id="provAnthropic" class="active">Anthropic</button>
-        <button type="button" id="provOpenAI">OpenAI</button>
-      </div>
-    </div>
     <div class="field" id="anthropicKeyField">
       <label>Anthropic API Key</label>
       <input id="anthropicKeyInput" type="password" placeholder="sk-ant-...">
       <div class="hint">Optional. Required for Stage Guidance, Draft Outreach, and Fit Score. Get a key at console.anthropic.com.</div>
-    </div>
-    <div class="field" id="openaiKeyField" style="display:none;">
-      <label>OpenAI API Key</label>
-      <input id="openaiKeyInput" type="password" placeholder="sk-...">
-      <div class="hint">Optional. Get a key at platform.openai.com.</div>
     </div>
     <button class="btn-primary" id="connectBtn">Connect my sheet</button>
   </div>
@@ -283,17 +268,9 @@
   <div class="modal">
     <button class="modal-close" id="closeSettingsModal">&times;</button>
     <h3>Settings</h3>
-    <p class="modal-sub">Update your connection or API keys at any time.</p>
+    <p class="modal-sub">Update your connection or API key at any time.</p>
     <div class="field"><label>Google Apps Script Web App URL</label><input id="s_scriptUrl" type="text"></div>
-    <div class="field">
-      <label>AI Provider</label>
-      <div class="provider-toggle">
-        <button type="button" id="s_provAnthropic" class="active">Anthropic</button>
-        <button type="button" id="s_provOpenAI">OpenAI</button>
-      </div>
-    </div>
     <div class="field" id="s_anthropicKeyField"><label>Anthropic API Key</label><input id="s_anthropicKey" type="password"></div>
-    <div class="field" id="s_openaiKeyField" style="display:none;"><label>OpenAI API Key</label><input id="s_openaiKey" type="password"></div>
     <div class="modal-actions">
       <button class="btn-secondary" id="disconnectBtn">Disconnect Sheet</button>
       <button class="btn-primary" id="saveSettingsBtn">Save Settings</button>
@@ -356,9 +333,9 @@
 <script>
 /* ---------------- Storage keys ---------------- */
 const LS_SCRIPT_URL = 'pm_script_url';
-const LS_PROVIDER = 'pm_api_provider';
 const LS_ANTHROPIC_KEY = 'pm_api_key';
-const LS_OPENAI_KEY = 'pm_openai_key';
+// Clear settings saved by earlier versions that offered a second AI provider.
+['pm_openai_key','pm_api_provider'].forEach(k => localStorage.removeItem(k));
 
 const COLUMNS = ["ID","OrgName","ContactName","ContactRole","Stage","LogoURL","AskType","AskAmount",
   "LastContactDate","NextStep","Priority","Tags","LinkedIn","NotesHistory","AddedAt","StageChangedAt"];
@@ -371,9 +348,7 @@ let dragCardId = null;
 
 /* ---------------- Helpers ---------------- */
 function getScriptUrl(){ return localStorage.getItem(LS_SCRIPT_URL) || ''; }
-function getProvider(){ return localStorage.getItem(LS_PROVIDER) || 'anthropic'; }
 function getAnthropicKey(){ return localStorage.getItem(LS_ANTHROPIC_KEY) || ''; }
-function getOpenAIKey(){ return localStorage.getItem(LS_OPENAI_KEY) || ''; }
 
 function rowToObj(row){
   const o = {};
@@ -412,17 +387,6 @@ const boardScreen = document.getElementById('boardScreen');
 const mainNav = document.getElementById('mainNav');
 const connectError = document.getElementById('connectError');
 
-document.getElementById('provAnthropic').onclick = () => setConnectProvider('anthropic');
-document.getElementById('provOpenAI').onclick = () => setConnectProvider('openai');
-function setConnectProvider(p){
-  document.getElementById('provAnthropic').classList.toggle('active', p==='anthropic');
-  document.getElementById('provOpenAI').classList.toggle('active', p==='openai');
-  document.getElementById('anthropicKeyField').style.display = p==='anthropic' ? '' : 'none';
-  document.getElementById('openaiKeyField').style.display = p==='openai' ? '' : 'none';
-  connectScreen.dataset.provider = p;
-}
-connectScreen.dataset.provider = 'anthropic';
-
 document.getElementById('connectBtn').onclick = async () => {
   const url = document.getElementById('scriptUrlInput').value.trim();
   connectError.style.display = 'none';
@@ -437,11 +401,8 @@ document.getElementById('connectBtn').onclick = async () => {
     localStorage.setItem(LS_SCRIPT_URL, url);
     const testResp = await gsGet({action:'read'});
     if(testResp.error){ throw new Error(testResp.error); }
-    localStorage.setItem(LS_PROVIDER, connectScreen.dataset.provider);
     const aKey = document.getElementById('anthropicKeyInput').value.trim();
-    const oKey = document.getElementById('openaiKeyInput').value.trim();
     if(aKey) localStorage.setItem(LS_ANTHROPIC_KEY, aKey);
-    if(oKey) localStorage.setItem(LS_OPENAI_KEY, oKey);
     await bootBoard();
   }catch(err){
     connectError.textContent = 'Could not connect: ' + err.message + '. Double check the URL and that the deployment is set to "Anyone" access.';
@@ -723,11 +684,10 @@ document.querySelectorAll('.ai-tab').forEach(tab => {
 
 function openAiModal(p){
   aiTarget = p;
-  const provider = getProvider();
-  const key = provider === 'anthropic' ? getAnthropicKey() : getOpenAIKey();
+  const key = getAnthropicKey();
   document.getElementById('aiModalTitle').textContent = 'AI Assist: ' + p.OrgName;
   document.getElementById('aiModalSub').textContent = key
-    ? `Using ${provider === 'anthropic' ? 'Anthropic' : 'OpenAI'}.`
+    ? 'Using Anthropic.'
     : 'No API key saved yet. Add one in Settings to use AI features.';
   document.getElementById('aiOutput').textContent = 'Choose a type above to generate a suggestion.';
   document.getElementById('aiOutput').className = 'ai-output';
@@ -736,8 +696,7 @@ function openAiModal(p){
 
 document.getElementById('runAiBtn').onclick = async () => {
   if(!aiTarget) return;
-  const provider = getProvider();
-  const apiKey = provider === 'anthropic' ? getAnthropicKey() : getOpenAIKey();
+  const apiKey = getAnthropicKey();
   const out = document.getElementById('aiOutput');
   if(!apiKey){
     out.textContent = 'Add an API key in Settings before generating a suggestion.';
@@ -751,7 +710,6 @@ document.getElementById('runAiBtn').onclick = async () => {
       action:'ai_suggest',
       type: aiActiveType,
       apiKey: apiKey,
-      apiProvider: provider,
       orgName: aiTarget.OrgName,
       stage: aiTarget.Stage,
       lastContact: aiTarget.LastContactDate,
@@ -772,32 +730,19 @@ const settingsOverlay = document.getElementById('settingsOverlay');
 document.getElementById('settingsBtn').onclick = () => {
   document.getElementById('s_scriptUrl').value = getScriptUrl();
   document.getElementById('s_anthropicKey').value = getAnthropicKey();
-  document.getElementById('s_openaiKey').value = getOpenAIKey();
-  setSettingsProvider(getProvider());
   settingsOverlay.classList.add('show');
 };
 document.getElementById('closeSettingsModal').onclick = () => settingsOverlay.classList.remove('show');
-document.getElementById('s_provAnthropic').onclick = () => setSettingsProvider('anthropic');
-document.getElementById('s_provOpenAI').onclick = () => setSettingsProvider('openai');
-function setSettingsProvider(p){
-  document.getElementById('s_provAnthropic').classList.toggle('active', p==='anthropic');
-  document.getElementById('s_provOpenAI').classList.toggle('active', p==='openai');
-  document.getElementById('s_anthropicKeyField').style.display = p==='anthropic' ? '' : 'none';
-  document.getElementById('s_openaiKeyField').style.display = p==='openai' ? '' : 'none';
-  settingsOverlay.dataset.provider = p;
-}
 document.getElementById('saveSettingsBtn').onclick = () => {
   localStorage.setItem(LS_SCRIPT_URL, document.getElementById('s_scriptUrl').value.trim());
-  localStorage.setItem(LS_PROVIDER, settingsOverlay.dataset.provider || 'anthropic');
   localStorage.setItem(LS_ANTHROPIC_KEY, document.getElementById('s_anthropicKey').value.trim());
-  localStorage.setItem(LS_OPENAI_KEY, document.getElementById('s_openaiKey').value.trim());
   settingsOverlay.classList.remove('show');
   showToast('Settings saved.');
   loadProspects();
 };
 document.getElementById('disconnectBtn').onclick = () => {
   if(!confirm('Disconnect this sheet? Your data stays safe in Google Sheets, you can reconnect any time.')) return;
-  [LS_SCRIPT_URL, LS_PROVIDER, LS_ANTHROPIC_KEY, LS_OPENAI_KEY].forEach(k => localStorage.removeItem(k));
+  [LS_SCRIPT_URL, LS_ANTHROPIC_KEY].forEach(k => localStorage.removeItem(k));
   settingsOverlay.classList.remove('show');
   boardScreen.style.display = 'none';
   mainNav.style.display = 'none';
