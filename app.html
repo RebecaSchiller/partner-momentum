@@ -314,7 +314,7 @@
         <ul>
           <li><strong>Stage Guidance</strong> suggests a concrete next move</li>
           <li><strong>Draft Outreach</strong> writes a warm, specific message</li>
-          <li><strong>Fit Score</strong> rates how well a prospect matches your ask</li>
+          <li><strong>Fit Score</strong> suggests how well a prospect matches your ask, with the reasons from your notes. It is a suggestion, not a decision.</li>
         </ul>
         <div class="onboarding-example"><strong>Example, Draft Outreach for a mid-size foundation prospect:</strong><br>"Hi Maria, following up on our conversation at the March luncheon about your foundation's interest in workforce development. I'd love to share how our new job-readiness program lines up with that focus..."</div>
         <p>Add your API key any time in Settings if you skipped it earlier.</p>
@@ -717,7 +717,12 @@ document.getElementById('runAiBtn').onclick = async () => {
       notes: aiTarget.NotesHistory
     });
     if(resp.error){ throw new Error(resp.error); }
-    out.textContent = resp.suggestion || 'No suggestion returned.';
+    const aiNotes = {
+      fit_score: 'AI suggestion, not a decision. Check each reason against your notes before acting on this score.',
+      draft_outreach: 'AI draft. Edit and check every detail before you send it.',
+      stage_guidance: 'AI suggestion. Use your own judgment.'
+    };
+    out.textContent = (resp.suggestion || 'No suggestion returned.') + (resp.suggestion ? '\n\n' + (aiNotes[aiActiveType] || 'AI-generated. Review before use.') : '');
     out.className = 'ai-output';
   }catch(err){
     out.textContent = 'Could not generate a suggestion: ' + err.message;

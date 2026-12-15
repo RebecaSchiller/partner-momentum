@@ -353,9 +353,12 @@ function buildAiPrompt(type, p) {
   } else if (type === &quot;fit_score&quot;) {
     return &quot;You are evaluating donor/partner fit for a nonprofit or organization. &quot; +
       &quot;Prospect: &quot; + orgName + &quot;. Notes: &quot; + notes + &quot;. &quot; +
-      &quot;Based only on the notes provided, give a fit score from 1-5 and a one-sentence rationale. &quot; +
+      &quot;Based only on the notes provided, give a fit score from 1-5 and two or three reasons. &quot; +
+      &quot;Each reason must point to something specific in the notes. &quot; +
+      &quot;Judge fit only on mission alignment, giving or partnership history, capacity, and relationship stage. &quot; +
+      &quot;Do not use or infer gender, race, ethnicity, age, religion, disability, or a person&#x27;s name as a factor. &quot; +
       &quot;If the notes don&#x27;t contain enough information to judge fit, say so plainly instead of guessing. &quot; +
-      &quot;Format: &#x27;Score: X/5 — rationale.&#x27;&quot;;
+      &quot;No em dashes. Format: &#x27;Score: X/5&#x27; on the first line, then one bullet per reason.&quot;;
   }
 
   return null;
